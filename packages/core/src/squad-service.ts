@@ -331,16 +331,17 @@ export class SquadService {
 
   // Develop work from now on runs in the new mode, and develop work under way switches to it; the
   // leader and read-only work stay read-only.
-  async setPermissionMode(id: string, mode: ChatPermissionMode): Promise<SquadRun> {
+  async setPermissionMode(id: string, mode: ChatPermissionMode, grantBypass = false): Promise<SquadRun> {
     return this.serially(id, async () => {
       const run = this.store.run(id)
       if (run.state !== 'running' && run.state !== 'paused') throw new Rejection('not-running')
-      if (!squadModes(run.squad, run.allowBypass).includes(mode)) throw new Rejection('chat-option-invalid', '团队开发成员不共同支持此权限模式')
-      if (run.permissionMode === mode) return run
-      this.announce(this.store.patchRun(id, { permissionMode: mode }))
+      const allowBypass = run.allowBypass || grantBypass
+      if (!squadModes(run.squad, allowBypass).includes(mode)) throw new Rejection('chat-option-invalid', '团队开发成员不共同支持此权限模式')
+      if (run.permissionMode === mode && run.allowBypass === allowBypass) return run
+      this.announce(this.store.patchRun(id, { permissionMode: mode, allowBypass }))
       for (const work of run.works.filter((each) => each.capability === 'develop' && each.conversationId && squadWorkActive(each))) {
         // A member whose agent refuses the switch finishes this work in the mode it had.
-        await this.chats.followSquadMode(work.conversationId!, mode).catch((error: unknown) => console.error('[antumi-core] switching squad member mode failed', error))
+        await this.chats.followSquadMode(work.conversationId!, mode, allowBypass).catch((error: unknown) => console.error('[antumi-core] switching squad member mode failed', error))
       }
       return this.store.run(id)
     })
