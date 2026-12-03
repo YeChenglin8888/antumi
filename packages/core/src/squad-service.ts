@@ -338,12 +338,14 @@ export class SquadService {
       const allowBypass = run.allowBypass || grantBypass
       if (!squadModes(run.squad, allowBypass).includes(mode)) throw new Rejection('chat-option-invalid', '团队开发成员不共同支持此权限模式')
       if (run.permissionMode === mode && run.allowBypass === allowBypass) return run
-      this.announce(this.store.patchRun(id, { permissionMode: mode, allowBypass }))
+      this.store.patchRun(id, { permissionMode: mode, allowBypass })
       for (const work of run.works.filter((each) => each.capability === 'develop' && each.conversationId && squadWorkActive(each))) {
-        // A member whose agent refuses the switch finishes this work in the mode it had.
+        // A member whose agent refuses the switch (one started without leave to bypass, say)
+        // finishes this work in the mode it had.
         await this.chats.followSquadMode(work.conversationId!, mode, allowBypass).catch((error: unknown) => console.error('[antumi-core] switching squad member mode failed', error))
       }
-      return this.store.run(id)
+      // Told once its members have switched, so the panel never shows one lagging that merely acks.
+      return this.announce(this.store.run(id))
     })
   }
 

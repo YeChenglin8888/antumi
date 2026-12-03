@@ -217,6 +217,15 @@ describe('a chat invoking a team', () => {
     expect(developer.chatOptions?.permissionMode).toBe('bypass')
     expect(chats.allowsBypass(developer.id)).toBe(true)
   })
+  it('grants a running team bypass only when the calling conversation switches to it', async () => {
+    const parent = await chats.create('claude', [repo], true, { permissionMode: 'ask' })
+    const call = await calls.dispatch(parent.id, squad.id, 'Implement feature', 'granted-not-chosen')
+    await waitFor(() => store.get(call.id).state === 'running')
+    await chats.setOption(parent.id, 'permissionMode', 'acceptEdits')
+    await waitFor(() => squads.runs(call.taskId)[0]?.permissionMode === 'acceptEdits')
+    expect(store.get(call.id)).toMatchObject({ permissionMode: 'acceptEdits', allowBypass: false })
+    expect(squads.runs(call.taskId)[0]?.allowBypass).toBe(false)
+  })
   it('inherits a newly selected bypass mode when a queued team starts', async () => {
     const parent = await chats.create('claude', [repo], true, { permissionMode: 'ask' })
     chats.setCapacity({ maxConcurrentAgents: 1 }, () => calls.tick())

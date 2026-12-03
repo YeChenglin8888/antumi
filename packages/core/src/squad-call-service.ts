@@ -241,7 +241,7 @@ export class SquadCallService {
     if ((mode === call.permissionMode && allowBypass === call.allowBypass) || !modes.includes(mode)) return
     this.patch(call.id, { permissionMode: mode, allowBypass })
     // Not awaited: the run's chain may be busy starting a member, and calls must not wait on it.
-    void this.squads.setPermissionMode(run.id, mode, parentAllowsBypass).catch((error: unknown) => console.error('[antumi-core] following the calling conversation\'s mode failed', error))
+    void this.squads.setPermissionMode(run.id, mode, allowBypass).catch((error: unknown) => console.error('[antumi-core] following the calling conversation\'s mode failed', error))
   }
   private patch(id: string, fields: Partial<SquadCall>): SquadCall {
     const call = this.store.patch(id, fields); this.options.changed(call); return call
